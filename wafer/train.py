@@ -76,7 +76,7 @@ def main():
     parser.add_argument("--data", default="data/wafer_data.npz")
     parser.add_argument("--output", type=Path, default=Path("checkpoints/resnet18"))
     parser.add_argument("--model-name", default=MODEL_NAME)
-    parser.add_argument("--epochs", type=int, default=50, help="maximum epochs")
+    parser.add_argument("--epochs", type=int, default=100, help="maximum epochs")
     parser.add_argument("--min-epochs", type=int, default=15)
     parser.add_argument("--patience", type=int, default=12, help="early stopping patience after validation plateau")
     parser.add_argument("--min-delta", type=float, default=1e-4)
