@@ -4,8 +4,7 @@
 
 반도체 웨이퍼 맵을 입력하면 불량이 어떤 모양으로 분포하는지 9가지 패턴 중 하나로 자동 분류하는 오픈소스 프로젝트입니다.
 
-<!-- TODO(김동찬): 데모 스크린샷 또는 GIF를 assets/에 넣고 아래 줄의 주석을 풀어주세요 -->
-<!-- ![demo](assets/demo.gif) -->
+![예측 데모](assets/demo_predictions.png)
 
 ## 프로젝트 개요
 
@@ -79,25 +78,56 @@ ImageNet 사전학습 ResNet-18을 웨이퍼 9종 분류에 맞춰 추가 학습
 | 추가 회전·반전 증강 | 85.97 ± 0.10 | 96.23 ± 0.10 | 29, 35, 31 |
 
 Seed 42·43·44에서 반복한 평균 ± 표본 표준편차이며, 검증 macro-F1으로 모델을 선택했습니다.
-추가 증강 설정의 검증 macro-F1 평균은 **2.40%p 높았습니다.** 테스트 평가는 수행하지 않았습니다.
+추가 증강 설정의 검증 macro-F1 평균은 **2.40%p 높았습니다.**
 제공 분할에는 훈련·검증 간 동일 맵이 있어 새 생산 묶음의 성능으로 일반화하지 않습니다.
 학습 설정과 실행 방법은 [학습 기록](notebooks/TRAINING.md)에 정리했습니다.
-<!-- TODO(김동찬): 테스트 정확도, 클래스별 성능, 혼동행렬 그림 추가 -->
+
+### 테스트 결과
+
+검증 macro-F1이 가장 높았던 **추가 회전·반전 증강, seed 42** 모델(`checkpoints/team_augmentation_s42`)을 테스트 세트 25,943개로 한 번 평가했습니다.
+
+| 지표 | 값 |
+| --- | ---: |
+| 정확도 | 96.09% |
+| macro-F1 | 85.61% |
+| macro 정밀도 / 재현율 | 81.15% / 91.42% |
+
+| 클래스 | 정밀도 | 재현율 | F1 | 개수 |
+| --- | ---: | ---: | ---: | ---: |
+| Center | 84.65% | 95.03% | 89.54% | 644 |
+| Donut | 86.25% | 83.13% | 84.66% | 83 |
+| Edge-Loc | 66.99% | 88.58% | 76.29% | 779 |
+| Edge-Ring | 95.77% | 98.21% | 96.97% | 1,452 |
+| Loc | 61.99% | 82.00% | 70.61% | 539 |
+| Near-full | 91.67% | 100.00% | 95.65% | 22 |
+| Random | 84.03% | 93.08% | 88.32% | 130 |
+| Scratch | 59.46% | 86.03% | 70.32% | 179 |
+| none | 99.59% | 96.74% | 98.14% | 22,115 |
+
+<p align="center">
+  <img src="assets/confusion_matrix.png" width="600" alt="테스트 세트 혼동행렬">
+</p>
+
+> 색은 실제 클래스 안에서의 비율, 숫자는 개수입니다.
+
+불량 클래스의 재현율은 대체로 높지만, Edge-Loc·Loc·Scratch는 정밀도가 낮습니다. 테스트 세트의 85%를 차지하는 `none` 맵 일부가 이 패턴들로 잘못 분류되기 때문입니다(Edge-Loc 287개, Loc 206개, Scratch 82개). 학습 데이터에서 `none`을 10,000개로 줄이고 소수 클래스를 늘린 영향으로 보입니다.
 
 ## 사용한 패키지
 
-<!-- TODO: 마지막에 pip freeze로 실제 버전을 확인해서 채우기 -->
+아래는 평가·예측 실행을 확인한 환경(CPU)의 버전입니다.
 
 | 패키지 | 버전 |
 | --- | --- |
-| Python | 3.10 |
-| opencv-python | |
-| numpy | |
-| pandas | |
-| scikit-learn | |
-| matplotlib | |
-| torch | |
-| transformers | |
+| Python | 3.9 |
+| opencv-python | 5.1.0.95 |
+| numpy | 2.0.2 |
+| pandas | 2.3.3 |
+| scikit-learn | 1.6.1 |
+| matplotlib | 3.9.4 |
+| torch | 2.8.0 |
+| transformers | 4.57.6 |
+
+모델 학습은 Python 3.11.15, PyTorch 2.6.0+cu124, Transformers 5.8.0, NumPy 1.26.4 환경(RTX 4050 Laptop GPU)에서 진행했습니다.
 
 ## 실행 방법
 
@@ -107,14 +137,66 @@ git clone https://github.com/KIMDONGJIN-0515/wafer-defect-classifier.git
 cd wafer-defect-classifier
 
 # 2. 가상환경 만들기
-conda create -n wafer python=3.10
+conda create -n wafer python=3.9
 conda activate wafer
 pip install -r requirements.txt
 
 # 3. 데이터 준비: Kaggle에서 LSWMD.pkl을 받아 data/ 폴더에 넣기
 ```
 
-<!-- TODO: 전처리, 학습, 평가, 예측 실행 명령어를 각 담당자가 추가 -->
+### 1) 전처리
+
+`data/LSWMD.pkl`을 64×64로 변환하고 학습·검증·테스트로 나눠 `data/wafer_data.npz`로 저장합니다.
+
+```bash
+python -m wafer.data
+```
+
+### 2) 시각화
+
+클래스별 예시 그림과 클래스 분포 그래프를 `assets/`에 저장합니다.
+
+```bash
+python -m wafer.visualize
+```
+
+### 3) 학습
+
+```bash
+# 기본 학습
+python -m wafer.train --output checkpoints/team_baseline_s42 --epochs 100 --seed 42
+# 추가 회전·반전 증강 (최종 모델)
+python -m wafer.train --output checkpoints/team_augmentation_s42 --epochs 100 --seed 42 --augment
+```
+
+중단된 학습은 같은 명령에 `--resume`을 붙이면 이어서 진행합니다. 자세한 설정은 [학습 기록](notebooks/TRAINING.md)을 참고하세요.
+학습된 모델 가중치는 용량이 커서 저장소에 포함하지 않습니다. 직접 학습하면 `checkpoints/` 폴더에 저장됩니다.
+
+### 4) 평가
+
+테스트 세트의 클래스별 성능을 출력하고, 혼동행렬을 `assets/confusion_matrix.png`, 수치를 `results/test_report.json`에 저장합니다.
+
+```bash
+python -m wafer.evaluate --model checkpoints/team_augmentation_s42
+```
+
+### 5) 예측
+
+웨이퍼 맵 하나(`.npy`)의 불량 패턴과 확률을 출력합니다. 64×64가 아닌 맵도 자동으로 크기를 맞춥니다.
+
+```bash
+# 테스트 데이터의 첫 번째 맵을 예시 파일로 저장
+python -c "import numpy as np; np.save('sample.npy', np.load('data/wafer_data.npz')['X_test'][0])"
+
+python -m wafer.predict sample.npy --model checkpoints/team_augmentation_s42
+# 출력 예: 예측 패턴: none (확률: 99.21%)
+```
+
+### 코드 점검
+
+```bash
+python -m unittest discover -s tests
+```
 
 ## 프로젝트 구조
 
@@ -127,8 +209,11 @@ wafer-defect-classifier/
 │   ├── train.py          # 학습
 │   ├── evaluate.py       # 평가
 │   └── predict.py        # 예측
-├── notebooks/            # 실험 노트북
-└── assets/               # README용 이미지
+├── notebooks/            # 학습 기록 (TRAINING.md)
+├── tests/                # 학습 코드 테스트
+├── assets/               # README용 이미지
+├── data/                 # 원본·전처리 데이터 (Git 제외)
+└── checkpoints/          # 학습된 모델 (Git 제외)
 ```
 
 ## 팀원
@@ -142,10 +227,14 @@ wafer-defect-classifier/
 
 ## 참고 자료
 
-<!-- TODO: 참고한 자료, 튜토리얼, 블로그, 소스 코드를 빠짐없이 적기 -->
-
-- WM-811K 데이터셋 (Kaggle)
-- Hugging Face Transformers 공식 문서
+- [WM-811K Wafer Map 데이터셋 (Kaggle)](https://www.kaggle.com/datasets/qingyi/wm811k-wafer-map)
+- M.-J. Wu, J.-S. R. Jang, J.-L. Chen, "Wafer Map Failure Pattern Recognition and Similarity Ranking for Large-Scale Data Sets," *IEEE Transactions on Semiconductor Manufacturing*, 2015. (WM-811K 원 논문)
+- K. He, X. Zhang, S. Ren, J. Sun, ["Deep Residual Learning for Image Recognition"](https://arxiv.org/abs/1512.03385), CVPR 2016. (ResNet 논문)
+- [microsoft/resnet-18 (Hugging Face)](https://huggingface.co/microsoft/resnet-18) — 사전학습 모델
+- [Hugging Face Transformers 공식 문서](https://huggingface.co/docs/transformers)
+- [PyTorch 공식 문서](https://pytorch.org/docs/stable/)
+- [OpenCV 공식 문서](https://docs.opencv.org/)
+- [scikit-learn 공식 문서](https://scikit-learn.org/stable/)
 
 ## 라이선스
 
