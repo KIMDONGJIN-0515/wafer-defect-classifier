@@ -1,10 +1,12 @@
 """웨이퍼 맵 하나의 불량 패턴을 예측한다.
 
 담당: 김동찬
-실행 예: python -m wafer.predict wafer/sample.npy
+실행 예: python -m wafer.predict sample.npy --model checkpoints/team_augmentation_s42
 """
 
-import sys
+import argparse
+from functools import lru_cache
+
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -36,11 +38,20 @@ def _normalize_to_64x64_map(wafer_map):
     return mapped[None, :, :]  # (1, 64, 64)
 
 
-def predict(wafer_map):
-    """예측한 패턴 이름과 확률을 돌려준다."""
+DEFAULT_MODEL = "checkpoints/team_augmentation_s42"
+
+
+@lru_cache(maxsize=2)
+def _load_model(model_path):
+    """학습된 체크포인트를 한 번만 불러와 재사용한다."""
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = build_model(num_labels=len(CLASSES), pretrained=True).to(device)
-    model.eval()
+    model = build_model(model_name=model_path).to(device).eval()
+    return model, device
+
+
+def predict(wafer_map, model_path=DEFAULT_MODEL):
+    """예측한 패턴 이름과 확률을 돌려준다."""
+    model, device = _load_model(str(model_path))
 
     maps_64 = _normalize_to_64x64_map(wafer_map)
     pixel_values = prepare_inputs(maps_64).to(device)
@@ -56,11 +67,11 @@ def predict(wafer_map):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print("사용법: python -m wafer.predict <웨이퍼맵 파일>")
-        sys.exit(1)
+    parser = argparse.ArgumentParser(description="웨이퍼 맵 하나(.npy)의 불량 패턴을 예측한다.")
+    parser.add_argument("wafer_path", help="웨이퍼 맵 .npy 파일")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="학습된 체크포인트 폴더")
+    args = parser.parse_args()
 
-    wafer_path = sys.argv[1]
-    wafer_data = np.load(wafer_path)
-    pred_label, pred_prob = predict(wafer_data)
+    wafer_data = np.load(args.wafer_path)
+    pred_label, pred_prob = predict(wafer_data, args.model)
     print(f"예측 패턴: {pred_label} (확률: {pred_prob * 100:.2f}%)")
